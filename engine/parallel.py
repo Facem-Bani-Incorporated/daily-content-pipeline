@@ -38,6 +38,7 @@ Four decisions that shape the design:
 Generated for the top events of each tier — see PARALLEL_PER_TIER in main.py.
 """
 
+import json
 import asyncio
 
 from core.llm import budget_allows
@@ -82,6 +83,16 @@ MAX_DEPTH = 3        # decisions per run; the app reads "Decision 2 of 3" off th
 MIN_CHOICES = 2      # a node offering one option is a corridor, not a decision
 MIN_DEPTH = 2        # two decisions is still a game; one is a page with buttons
 MIN_ENDINGS = 6      # below this the collection grid is not worth showing
+
+
+def _prose(value, fallback) -> str:
+    """The translated string, or the English one when the model returned a placeholder.
+
+    "..." is truthy, so `value or fallback` shipped it: from 30 August 2026 most
+    games outside English had literal dots for a title and an intro.
+    """
+    text = str(value or "").strip()
+    return text if any(ch.isalnum() for ch in text) else str(fallback)
 
 
 def min_decisions(depth: int) -> int:
@@ -753,7 +764,7 @@ translate or reorder them.
 
 ACTORS: {actor_names}
 
-{{"pivot_title": "...", "premise": "...", "nodes": {skeleton}}}
+{{"pivot_title": {json.dumps(english["pivot_title"], ensure_ascii=False)}, "premise": {json.dumps(english["premise"], ensure_ascii=False)}, "nodes": {skeleton}}}
 
 Return JSON with "pivot_title", "premise", "actors" and "nodes" as above, in {lang_full}.
 """,
@@ -793,7 +804,7 @@ Return JSON with "pivot_title", "premise", "actors" and "nodes" as above, in {la
             for i, orig in enumerate(original):
                 tr = translated[i] if isinstance(translated, list) and i < len(translated) else {}
                 tr = tr if isinstance(tr, dict) else {}
-                out.append({**orig, **{k: str(tr.get(k) or orig[k]) for k in keys}})
+                out.append({**orig, **{k: _prose(tr.get(k), orig[k]) for k in keys}})
             return out
 
         out_nodes = []
@@ -803,10 +814,10 @@ Return JSON with "pivot_title", "premise", "actors" and "nodes" as above, in {la
                           if isinstance(c, dict)}
             out_nodes.append({
                 **en_node,
-                "title": str(tr.get("title") or en_node["title"]),
-                "text": str(tr.get("text") or en_node["text"]),
-                "verdict": str(tr.get("verdict") or en_node.get("verdict", "")),
-                "epitaph": str(tr.get("epitaph") or en_node.get("epitaph", "")),
+                "title": _prose(tr.get("title"), en_node["title"]),
+                "text": _prose(tr.get("text"), en_node["text"]),
+                "verdict": _prose(tr.get("verdict"), en_node.get("verdict", "")),
+                "epitaph": _prose(tr.get("epitaph"), en_node.get("epitaph", "")),
                 "facts": by_index(tr.get("facts"), en_node["facts"], ("label", "value")),
                 "stats": by_index(tr.get("stats"), en_node["stats"], ("label", "real", "alt")),
                 # `mood` is carried over from the English node untouched by the **orig
@@ -815,13 +826,13 @@ Return JSON with "pivot_title", "premise", "actors" and "nodes" as above, in {la
                 "choices": [
                     {
                         **c,
-                        "label": str((tr_choices.get(c["id"]) or {}).get("label") or c["label"]),
-                        "detail": str((tr_choices.get(c["id"]) or {}).get("detail") or c["detail"]),
+                        "label": _prose((tr_choices.get(c["id"]) or {}).get("label"), c["label"]),
+                        "detail": _prose((tr_choices.get(c["id"]) or {}).get("detail"), c["detail"]),
                         "outcome": {
-                            "label": str(((tr_choices.get(c["id"]) or {}).get("outcome") or {}).get("label")
-                                         or c["outcome"]["label"]),
-                            "value": str(((tr_choices.get(c["id"]) or {}).get("outcome") or {}).get("value")
-                                         or c["outcome"]["value"]),
+                            "label": _prose(((tr_choices.get(c["id"]) or {}).get("outcome") or {}).get("label"),
+                                            c["outcome"]["label"]),
+                            "value": _prose(((tr_choices.get(c["id"]) or {}).get("outcome") or {}).get("value"),
+                                            c["outcome"]["value"]),
                         },
                         "reactions": by_index(
                             (tr_choices.get(c["id"]) or {}).get("reactions"),
@@ -838,11 +849,11 @@ Return JSON with "pivot_title", "premise", "actors" and "nodes" as above, in {la
 
         return {
             "pivot_year": english["pivot_year"],
-            "pivot_title": str(res.get("pivot_title") or english["pivot_title"]),
-            "premise": str(res.get("premise") or english["premise"]),
+            "pivot_title": _prose(res.get("pivot_title"), english["pivot_title"]),
+            "premise": _prose(res.get("premise"), english["premise"]),
             "root": english["root"],
             "actors": [
-                {**a, "name": str((tr_actors.get(a["id"]) or {}).get("name") or a["name"])}
+                {**a, "name": _prose((tr_actors.get(a["id"]) or {}).get("name"), a["name"])}
                 for a in english["actors"]
             ],
             "nodes": out_nodes,
