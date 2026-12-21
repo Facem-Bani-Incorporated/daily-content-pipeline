@@ -61,6 +61,30 @@ def _is_request_too_large(err: Exception) -> bool:
     return "request too large" in str(err).lower()
 
 
+# Letters the Slavic Latin alphabets use and Romanian does not, plus common headline words
+# for the titles that contain none of them ("Cicero zamordowany na rozkaz Marka").
+_SLAVIC_LETTERS = set("ąćęłńśźżčďěĺľňŕřšťůýžđ")
+_POLISH_WORDS = {
+    "narodziny", "zamordowany", "rozkaz", "przez", "oraz", "bitwa", "cesarz", "cesarza",
+    "wojny", "wojna", "pierwszy", "pierwsza", "roku", "jego", "nad", "zostaje", "podczas",
+}
+
+
+def _looks_wrong(title: str, lang: str) -> bool:
+    """A headline that is a placeholder, or Slavic under a Romanian key.
+
+    The ranking model reads the bare key "ro" as Polish, Slovak or Czech now and then; whole days shipped
+    that way in Sept–Dec 2026. A false alarm costs one short re-translation, so names such
+    as Władysław are allowed to trip it.
+    """
+    if not any(ch.isalnum() for ch in title) or title.lstrip().startswith("<"):
+        return True
+    if lang != "ro":
+        return False
+    words = {w.strip(".,:;!?'\"()").lower() for w in title.split()}
+    return bool(_SLAVIC_LETTERS & set(title.lower())) or bool(_POLISH_WORDS & words)
+
+
 class AIProcessor:
     def __init__(self, model: str = config.AI_MODEL):
         self.client = get_async_client()
@@ -598,7 +622,7 @@ STRICT JSON:
       "category": "personalities",
       "deep_score": 92,
       "is_extra": false,
-      "titles": {{ "en": "...", "ro": "...", "es": "...", "de": "...", "fr": "..." }}
+      "titles": {{ "en": "<English>", "ro": "<Romanian, never a Slavic language>", "es": "<Spanish>", "de": "<German>", "fr": "<French>" }}
     }},
     {{
       "original_id": "ID_3",
@@ -791,7 +815,7 @@ Return ONLY this JSON (score_breakdown MUST sum to deep_score):
         "global_reach": 30, "permanence": 25, "universal_recognition": 20,
         "emotional_power": 15, "uniqueness": 5
       }},
-      "titles": {{ "en": "...", "ro": "...", "es": "...", "de": "...", "fr": "..." }}
+      "titles": {{ "en": "<English>", "ro": "<Romanian, never a Slavic language>", "es": "<Spanish>", "de": "<German>", "fr": "<French>" }}
     }}
   ]
 }}
@@ -1388,6 +1412,7 @@ Return JSON:
             missing = [
                 lang for lang in self.languages
                 if not titles.get(lang) or titles.get(lang) in ("Event", "Data pending", "")
+                or _looks_wrong(titles[lang], lang)
             ]
             if missing:
                 repair_tasks.append(self._repair_titles(idx, item, missing))
