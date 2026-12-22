@@ -504,6 +504,14 @@ WRITING THE NODES — SHORT
 - Open on a situation, not a summary. Present tense. Put the player in the room.
 - Name real people who were actually there.
 - Every node must read differently from its sibling.
+- ONE STORY, NOT THREE SCENES. The player is one person throughout — say who in n0
+  ("You are Frederick of the Palatinate…", or the council, the captain, the editor). Every
+  node below n0 must OPEN on the direct, concrete result of the choice that led to it
+  (who arrived, what burned, what was signed, who stopped answering letters), then pose
+  the next problem that result created. A player should be able to read their three
+  nodes in a row and get a story with cause and effect, not three unrelated vignettes.
+- One sensory or human detail per node (the weather, a letter's last line, a face in
+  the crowd) — the thing that makes the moment feel lived in rather than summarised.
 - `year` advances as the tree deepens: n0 at the event, the second level within months or
   a few years, the third a decade out.
 
@@ -522,6 +530,18 @@ WRITING THE CHOICES
 - `risk`: 0-100, how likely this backfires given the facts above. Bold moves are high.
 - Every choice at a node must be a genuinely different strategy. No option may be
   obviously correct — all must be defensible to someone alive at the time.
+- Make them different KINDS of move, not three strengths of the same move. With three
+  options, use three of: FORCE (strike, seize, crush), BARGAIN (concede, marry, pay,
+  trade), DELAY (wait, stall, call a council), APPEAL (go to the people, the press, the
+  Pope, a foreign power), or a GAMBLE nobody expected (flee, deceive, switch sides).
+  "Attack", "attack harder" and "attack later" is one choice written three times.
+- Prefer options that were actually on the table: argued for in that council, written in
+  a letter, proposed by a named rival. When one was, say so in `detail` ("what Thurn
+  urged", "the Spanish envoy's offer").
+- `detail` names the price, not the benefit: what you give up, who you anger, what you
+  are betting on. "Saves the city, but hands the Estates the excuse they wanted."
+- No option may be a disguised refusal to play ("do nothing", "wait and see") unless
+  waiting was the real, risky historical alternative and its cost is written plainly.
 
 THE FOUR METERS
 `effects` carries four integers, -30 to +30. The app draws each meter as its distance
@@ -678,6 +698,8 @@ that world. Return all {n_end}, complete, or the work is wasted.
 - `title`: short. Name the world, do not summarise it.
 - `text`: {MIN_NODE_WORDS}-{MAX_NODE_WORDS} words. Show the world through one concrete scene or
   detail — a street, a ledger, a border, a language being spoken. Not a summary of events.
+  Its first clause must pay off the LAST choice on that path by name or by its direct
+  result, so the player sees their own decision in the world they made.
 - `verdict`: one line — better, worse, or simply unrecognisable?
 - `epitaph`: one memorable sentence. The last thing the player reads. Make it land.
 - `rarity`: mark {n_rare} "rare", {n_uncommon} "uncommon" and {n_common} "common". A rare world is
