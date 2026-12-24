@@ -1563,10 +1563,39 @@ def _print_cost_report() -> None:
         logger.warning(f"cost report unavailable: {e!r}")
 
 
+def _share_run_cost() -> None:
+    """Tell the owners' statistics page what this run cost on Groq's invoice.
+
+    Groq has no way to ask for the bill, so the run that spends the money reports it."""
+    try:
+        from core.llm import billed
+        run = billed()
+        if not run["calls"] or not config.POSTHOG_PROJECT_TOKEN:
+            return
+        httpx.post(
+            "https://us.i.posthog.com/i/v0/e/",
+            json={
+                "api_key": config.POSTHOG_PROJECT_TOKEN,
+                "event": "generator_run",
+                "distinct_id": "generator",
+                "properties": {
+                    **run,
+                    "model": config.AI_MODEL,
+                    "$process_person_profile": False,
+                    "$geoip_disable": True,
+                },
+            },
+            timeout=10.0,
+        ).raise_for_status()
+    except Exception as e:  # never let accounting sink a finished run
+        logger.warning(f"run cost not shared: {e!r}")
+
+
 if __name__ == "__main__":
     import sys
     import atexit
 
+    atexit.register(_share_run_cost)
     atexit.register(_print_cost_report)
 
     if "--backfill-deepdive" in sys.argv:

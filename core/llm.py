@@ -216,6 +216,12 @@ def _fallback_model() -> str:
 _PRICE_PER_M = {"input": 0.15, "output": 0.75}
 BATCH_DISCOUNT = 0.5
 
+# What Groq really bills for gpt-oss-120b, as of December 2026
+# (console.groq.com/docs/model/openai/gpt-oss-120b). Kept apart from _PRICE_PER_M on
+# purpose: AI_DAILY_BUDGET_USD was tuned on the older numbers, so correcting them there
+# would quietly make the brake cut games and Long Reads that go out today.
+_BILLED_PER_M = {"input": 0.33, "cached": 0.17, "output": 0.71}
+
 _usage: dict[str, dict] = {}
 
 
@@ -243,12 +249,33 @@ def _record(resp) -> None:
         u = getattr(resp, "usage", None)
         if not u:
             return
-        row = _usage.setdefault(_stage_from_stack(), {"calls": 0, "in": 0, "out": 0})
+        row = _usage.setdefault(_stage_from_stack(), {"calls": 0, "in": 0, "out": 0, "cached": 0})
         row["calls"] += 1
         row["in"] += getattr(u, "prompt_tokens", 0) or 0
         row["out"] += getattr(u, "completion_tokens", 0) or 0
+        details = getattr(u, "prompt_tokens_details", None)
+        row["cached"] += getattr(details, "cached_tokens", 0) or 0
     except Exception:
         pass  # accounting must never break a run
+
+
+def billed() -> dict:
+    """This run as it lands on Groq's invoice; cached input is the cheaper part of the input."""
+    calls, tokens_in, tokens_out, cached = (
+        sum(r.get(k, 0) for r in _usage.values()) for k in ("calls", "in", "out", "cached")
+    )
+    cost = (
+        (tokens_in - cached) * _BILLED_PER_M["input"]
+        + cached * _BILLED_PER_M["cached"]
+        + tokens_out * _BILLED_PER_M["output"]
+    ) / 1_000_000
+    return {
+        "cost_usd": round(cost, 5),
+        "calls": calls,
+        "input_tokens": tokens_in,
+        "cached_tokens": cached,
+        "output_tokens": tokens_out,
+    }
 
 
 def cost_report() -> str:

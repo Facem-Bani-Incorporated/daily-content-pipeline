@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     # own completion limit on Groq; gpt-oss will refuse a ceiling it cannot honour.
     AI_MAX_COMPLETION_TOKENS: int = 40960
 
+    # Where each run reports what it cost, for the owners' statistics page. The token is
+    # PostHog's public, write-only one, the same the app and the site ship. Empty turns it off.
+    POSTHOG_PROJECT_TOKEN: str = "phc_pSMS9UwJ6WknXf3iMRQ9P83mrELnUNqJeyHXwHGPqHMG"
+
     # Tokens per minute the account is allowed. Groq counts input + max_tokens against
     # this and refuses the whole request with a 413 rather than queueing it, so the
     # client paces itself in core/llm.py. 8000 is the free tier; raise it with the tier.
